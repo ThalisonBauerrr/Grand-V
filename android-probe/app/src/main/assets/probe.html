@@ -8,8 +8,8 @@
 h1{font-size:22px;margin:0 0 8px}p{color:#aab5c5;line-height:1.5}.item{padding:13px;margin:10px 0;background:#171d29;border:1px solid #293448;border-radius:12px}
 .name{font-weight:650}.value{color:#aab5c5;margin-top:5px;overflow-wrap:anywhere}.pending{color:#e6bd68}.ok{color:#71d6a0}.bad{color:#ff8d8d}
 </style></head><body>
-<h1>Grand-V · Diagnóstico Android 2</h1>
-<p>Teste preliminar do navegador WebView neste aparelho. Isto não é o jogo nem mede desempenho real em jogo.</p>
+<h1>Compatibilidade web</h1>
+<p>Teste local de recursos. O jogo depende de um servidor externo e dos arquivos do usuário.</p>
 <div id="results"></div>
 <script>
 const root=document.getElementById('results');
@@ -58,21 +58,47 @@ function drawTest(version) {
  canvas.style='display:block;margin:12px auto 0;border-radius:8px';
  root.lastElementChild.append(canvas);
 }
+row("Ambiente",navigator.userAgent.includes("; wv)")?"WebView":"Navegador");
+function check(name,ok){row(name,ok?"Disponível":"Indisponível",ok?"ok":"bad")}
+check("Origem segura",self.isSecureContext);
+check("Isolamento de origem",self.crossOriginIsolated);
+try {
+ const mod = new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0,5,3,1,4,1]));
+ new WebAssembly.Instance(mod);
+ check("WebAssembly Memory64",true);
+} catch { check("WebAssembly Memory64",false); }
+async function shared(){
+ let worker,url;
+ try {
+   const mem=new WebAssembly.Memory({initial:1,maximum:2,shared:true});
+   if(!(mem.buffer instanceof SharedArrayBuffer)) throw Error();
+   url=URL.createObjectURL(new Blob(["onmessage=e=>{Atomics.store(new Int32Array(e.data),0,42);postMessage(1)}"],{type:"text/javascript"}));
+   worker=new Worker(url);
+   await new Promise((resolve,reject)=>{
+      const timer=setTimeout(reject,5000);
+      worker.onmessage=()=>{clearTimeout(timer);resolve()};
+      worker.onerror=()=>{clearTimeout(timer);reject()};
+      worker.postMessage(mem.buffer);
+   });
+   check("Memória compartilhada com worker",Atomics.load(new Int32Array(mem.buffer),0)===42);
+ }catch{check("Memória compartilhada com worker",false)}
+ finally {if(worker)worker.terminate();if(url)URL.revokeObjectURL(url)}
+}
+shared();
+async function gpu(){
+ let device;
+ try {
+   const adapter=await navigator.gpu?.requestAdapter();
+   if(!adapter) throw Error("Nenhum adaptador disponível");
+   device=await adapter.requestDevice();
+   row("WebGPU","Dispositivo inicializado","ok");
+ }catch(e){row("WebGPU",e.message,"bad")}
+ finally{device?.destroy()}
+}
+gpu();
 try { drawTest(2); } catch(e) {
  row('WebGL 2',String(e),'bad');
  try { drawTest(1); } catch(err) { row('WebGL 1',String(err),'bad'); }
 }
-row('Resolução',screen.width+' × '+screen.height+' · DPR '+devicePixelRatio);
-row('WebAssembly',typeof WebAssembly!=='undefined'?'Disponível':'Indisponível',typeof WebAssembly!=='undefined'?'ok':'bad');
-row('SharedArrayBuffer',typeof SharedArrayBuffer!=='undefined'?'Disponível':'Indisponível',typeof SharedArrayBuffer!=='undefined'?'ok':'bad');
-row('crossOriginIsolated',String(self.crossOriginIsolated),self.crossOriginIsolated?'ok':'bad');
-if(!navigator.gpu) row('WebGPU','API não detectada','bad');
-if(navigator.gpu){
- navigator.gpu.requestAdapter().then(adapter=>{
-   row('WebGPU · Adaptador',adapter?(adapter.name||'Adaptador encontrado'):'Nenhum adaptador retornado',adapter?'ok':'bad');
-   if(adapter) row('Recursos GPU',Array.from(adapter.features||[]).join(', ')||'Nenhum recurso opcional listado');
- }).catch(e=>row('Inicialização WebGPU',e.message||String(e),'bad'));
-}
-row('Memória JS',performance.memory?Math.round(performance.memory.jsHeapSizeLimit/1048576)+' MB (limite JS reportado)':'Não exposta pelo WebView');
 row('User-Agent',navigator.userAgent);
 </script></body></html>
