@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grand-V Android Probe</title>
+<style>
+:root{color-scheme:dark}body{margin:0;padding:22px;background:#0c0f16;color:#e8edf5;font:15px system-ui}
+h1{font-size:22px;margin:0 0 8px}p{color:#aab5c5;line-height:1.5}.item{padding:13px;margin:10px 0;background:#171d29;border:1px solid #293448;border-radius:12px}
+.name{font-weight:650}.value{color:#aab5c5;margin-top:5px;overflow-wrap:anywhere}.pending{color:#e6bd68}.ok{color:#71d6a0}.bad{color:#ff8d8d}
+</style></head><body>
+<h1>Grand-V · Diagnóstico Android</h1>
+<p>Teste preliminar do navegador WebView neste aparelho. Isto não é o jogo nem mede desempenho real em jogo.</p>
+<div id="results"></div>
+<script>
+const root=document.getElementById('results');
+function row(name,value,status='') {
+ const el=document.createElement('div');el.className='item';
+ const n=document.createElement('div');n.className='name';n.textContent=name;
+ const v=document.createElement('div');v.className='value '+status;v.textContent=value;
+ el.append(n,v);root.append(el);
+}
+row('User-Agent',navigator.userAgent);
+row('Resolução',screen.width+' × '+screen.height+' · DPR '+devicePixelRatio);
+row('WebAssembly',typeof WebAssembly!=='undefined'?'Disponível':'Indisponível',typeof WebAssembly!=='undefined'?'ok':'bad');
+row('SharedArrayBuffer',typeof SharedArrayBuffer!=='undefined'?'Disponível':'Indisponível',typeof SharedArrayBuffer!=='undefined'?'ok':'bad');
+row('crossOriginIsolated',String(self.crossOriginIsolated),self.crossOriginIsolated?'ok':'bad');
+row('WebGPU',navigator.gpu?'API detectada':'API não detectada',navigator.gpu?'ok':'bad');
+if(navigator.gpu){
+ navigator.gpu.requestAdapter().then(adapter=>{
+   row('Adaptador GPU',adapter?(adapter.name||'Adaptador encontrado'):'Nenhum adaptador retornado',adapter?'ok':'bad');
+   if(adapter) row('Recursos GPU',Array.from(adapter.features||[]).join(', ')||'Nenhum recurso opcional listado');
+ }).catch(e=>row('Inicialização WebGPU',e.message||String(e),'bad'));
+}
+row('Memória JS',performance.memory?Math.round(performance.memory.jsHeapSizeLimit/1048576)+' MB (limite JS reportado)':'Não exposta pelo WebView');
+</script></body></html>
