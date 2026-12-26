@@ -8,7 +8,7 @@
 h1{font-size:22px;margin:0 0 8px}p{color:#aab5c5;line-height:1.5}.item{padding:13px;margin:10px 0;background:#171d29;border:1px solid #293448;border-radius:12px}
 .name{font-weight:650}.value{color:#aab5c5;margin-top:5px;overflow-wrap:anywhere}.pending{color:#e6bd68}.ok{color:#71d6a0}.bad{color:#ff8d8d}
 </style></head><body>
-<h1>Grand-V · Diagnóstico Android</h1>
+<h1>Grand-V · Diagnóstico Android 2</h1>
 <p>Teste preliminar do navegador WebView neste aparelho. Isto não é o jogo nem mede desempenho real em jogo.</p>
 <div id="results"></div>
 <script>
@@ -19,17 +19,60 @@ function row(name,value,status='') {
  const v=document.createElement('div');v.className='value '+status;v.textContent=value;
  el.append(n,v);root.append(el);
 }
-row('User-Agent',navigator.userAgent);
+function drawTest(version) {
+ const canvas=document.createElement('canvas');
+ canvas.width=192; canvas.height=96;
+ const gl=canvas.getContext(version===2?'webgl2':'webgl',{antialias:false});
+ if(!gl) throw Error('Contexto indisponível');
+ const program=gl.createProgram();
+ const prefix=version===2?'#version 300 es\n':'';
+ function attach(type,source) {
+   const shader=gl.createShader(type);
+   gl.shaderSource(shader,prefix+source);
+   gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(program,shader);
+ }
+ attach(gl.VERTEX_SHADER,(version===2?'in':'attribute')+' vec2 p; void main(){gl_Position=vec4(p,0.,1.);}');
+ attach(gl.FRAGMENT_SHADER,'precision mediump float; '+(version===2?'out vec4 color; void main(){color':'void main(){gl_FragColor')+'=vec4(0.,1.,0.5,1.);}');
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.8,-.8,.8,-.8,0,.8]),gl.STATIC_DRAW);
+ const loc=gl.getAttribLocation(program,'p');
+ gl.enableVertexAttribArray(loc);
+ gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+ gl.clearColor(0,0,0,1);
+ gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.drawArrays(gl.TRIANGLES,0,3);
+ function sample(x,y) {
+   const pixel=new Uint8Array(4);
+   gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+   return pixel;
+ }
+ const a=sample(96,48), b=sample(1,1);
+ if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR || a[0]>5 || a[1]<250 || Math.abs(a[2]-128)>5 || b[0]+b[1]+b[2]>5 || b[3]!==255)
+   throw Error('Falha na leitura dos pixels');
+ row('WebGL '+version,'Triângulo renderizado e pixels conferidos','ok');
+ canvas.style='display:block;margin:12px auto 0;border-radius:8px';
+ root.lastElementChild.append(canvas);
+}
+try { drawTest(2); } catch(e) {
+ row('WebGL 2',String(e),'bad');
+ try { drawTest(1); } catch(err) { row('WebGL 1',String(err),'bad'); }
+}
 row('Resolução',screen.width+' × '+screen.height+' · DPR '+devicePixelRatio);
 row('WebAssembly',typeof WebAssembly!=='undefined'?'Disponível':'Indisponível',typeof WebAssembly!=='undefined'?'ok':'bad');
 row('SharedArrayBuffer',typeof SharedArrayBuffer!=='undefined'?'Disponível':'Indisponível',typeof SharedArrayBuffer!=='undefined'?'ok':'bad');
 row('crossOriginIsolated',String(self.crossOriginIsolated),self.crossOriginIsolated?'ok':'bad');
-row('WebGPU',navigator.gpu?'API detectada':'API não detectada',navigator.gpu?'ok':'bad');
+if(!navigator.gpu) row('WebGPU','API não detectada','bad');
 if(navigator.gpu){
  navigator.gpu.requestAdapter().then(adapter=>{
-   row('Adaptador GPU',adapter?(adapter.name||'Adaptador encontrado'):'Nenhum adaptador retornado',adapter?'ok':'bad');
+   row('WebGPU · Adaptador',adapter?(adapter.name||'Adaptador encontrado'):'Nenhum adaptador retornado',adapter?'ok':'bad');
    if(adapter) row('Recursos GPU',Array.from(adapter.features||[]).join(', ')||'Nenhum recurso opcional listado');
  }).catch(e=>row('Inicialização WebGPU',e.message||String(e),'bad'));
 }
 row('Memória JS',performance.memory?Math.round(performance.memory.jsHeapSizeLimit/1048576)+' MB (limite JS reportado)':'Não exposta pelo WebView');
+row('User-Agent',navigator.userAgent);
 </script></body></html>
