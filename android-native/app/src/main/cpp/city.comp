@@ -1,0 +1,38 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,std430) writeonly buffer Frame { uint pixel[]; };
+float hash(float n){return fract(sin(n*13.7)*4375.53);}
+void main(){
+    uvec2 id=gl_GlobalInvocationID.xy;
+    uint i=id.x+640u*id.y;
+    vec2 p=(vec2(id)-vec2(320,225))/360.;
+    float x=p.x,y=p.y;
+    float d=length(p-vec2(.19,-.155));
+    vec3 c=mix(vec3(.07,.08,.25),vec3(1.,.31,.33),smoothstep(-.63,.01,y));
+    c+=vec3(.55,.28,.04)*exp(-6.*d);
+    if(d<.147 && (y<-.15 || fract(y*60.)>.25)) c=vec3(1.,.85+y,.42);
+    for(int j=0;j<3;j++){
+        float k=float(j);
+        float sx=x*(21.-4.*k)+k*8.;
+        float h=(.03+.29*hash(floor(sx)+k*31.))*(.6+abs(x))*(1.-k*.19);
+        if(y>-h && fract(sx)<.94){
+            c=mix(vec3(.35,.14,.35),vec3(.04,.05,.13),k*.5);
+            if(fract(sx*6.)<.42 && fract(y*60.)<.38 &&
+               hash(floor(sx*6.)+floor(y*60.)*19.)>.73) c+=vec3(.6,.36,.13);
+        }
+    }
+    if(y>=0.){
+        float z=.015+y;
+        float lane=abs(x)/z;
+        c=vec3(.055,.055,.135)+vec3(.24,.04,.09)*exp(-10.*y);
+        if(lane>1.8) {
+            c=vec3(.06,.04,.14);
+            if(fract(lane*.9)<.028 || fract(.44/z)<.055) c+=vec3(.32,.09,.38);
+        }
+        if(abs(lane-1.8)<.035) c=vec3(.17,.94,.89);
+        if(abs(lane-.58)<.028 && fract(.38/z)<.55) c=vec3(1.,.74,.43);
+    }
+    pixel[i]=packUnorm4x8(vec4(c.bgr,1.));
+    if(i==0u) pixel[i]=0xff66efccu;
+    if(i==230399u) pixel[i]=0xff101122u;
+}

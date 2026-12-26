@@ -1,0 +1,47 @@
+name: Android Native APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android-native/**"
+      - ".github/workflows/android-native.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build native Vulkan APK
+        working-directory: android-native
+        run: gradle :app:assembleDebug
+
+      - name: Check ARM64 library
+        run: unzip -t android-native/app/build/outputs/apk/debug/app-debug.apk lib/arm64-v8a/libscene.so
+
+      - name: Verify APK signature
+        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android-native/app/build/outputs/apk/debug/app-debug.apk'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: grandv-android-native-debug
+          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
