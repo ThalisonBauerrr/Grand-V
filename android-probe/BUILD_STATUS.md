@@ -1,0 +1,1 @@
+The Android Probe APK is built by the GitHub Actions workflow `.github/workflows/android-probe.yml`. Open Actions → Android Probe APK to inspect the build and download the `grandv-android-probe-debug` artifact after a successful run. The APK is diagnostic only; it does not contain Grand-V game runtime or GTA V assets.
